@@ -1,0 +1,947 @@
+
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Tarım Muhasebe — Birleşik Sürüm</title>
+<!-- build:muhasebe-v12.2-20260104003114 -->
+<meta name="theme-color" content="#2f6f2b"/>
+<style>
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial;background:linear-gradient(135deg,#163a0f 0%,#2d6b1a 60%);margin:0;padding:14px;min-height:100vh;color:#222}
+  .app{max-width:1200px;margin:0 auto;background:rgba(255,255,255,.98);border-radius:14px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+  header h1{margin:0;color:#225716;font-size:18px}
+  header p{margin:2px 0 0 0;color:#3b5f2d;opacity:.9;font-size:12px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{background:#2f6f2b;color:#fff;border:none;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:800}
+  .btn.secondary{background:#6c9e62}
+  .btn.ghost{background:transparent;color:#2f6f2b;border:2px solid #2f6f2b}
+  .btn.warn{background:#ff6b6b}
+  .nav-tabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0 14px 0}
+  .nav-tab{background:#f4f6f4;border:none;padding:10px 14px;border-radius:999px;cursor:pointer;font-weight:800;color:#2f6f2b;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+  .nav-tab.active{background:#2f6f2b;color:#fff;box-shadow:0 8px 20px rgba(47,111,43,.3)}
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+  .card{background:linear-gradient(135deg,#2f6f2b,#5aa34a);color:#fff;padding:12px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.18);text-align:center}
+  .card h4{font-size:12px;opacity:.9;margin:0 0 6px 0}
+  .card .amount{font-size:20px;font-weight:900}
+  .tab-content{display:none;background:#fff;padding:14px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+  .tab-content.active{display:block}
+  .form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}
+  .form-group{display:flex;flex-direction:column;gap:6px}
+  label{font-weight:800;color:#2e5822;font-size:12px}
+  input,select,textarea{padding:10px;border-radius:10px;border:1px solid #d4e3cf;font-size:14px}
+  textarea{resize:vertical}
+  table.data-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+  table.data-table th,table.data-table td{border:1px solid #e8efe3;padding:8px 10px;text-align:left}
+  table.data-table th{background:#f4f9f1;color:#205025;font-weight:900}
+  .pill{padding:6px 10px;border-radius:999px;display:inline-block;cursor:pointer;border:1px solid rgba(0,0,0,.08);background:#f7faf6}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0}
+  .muted{color:#555;font-size:12px}
+
+  .amount.pos{color:#0a7a2f}
+  .amount.neg{color:#b00020}
+  .row-warn{background:#fff7e6}
+  .row-overdue{background:#ffe9e9}
+
+  .notice{background:#fff7e6;border:1px solid #ffe0b2;color:#8a5a00;padding:10px;border-radius:12px;margin:10px 0;font-size:12px}
+  @media (max-width:720px){.form-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>🌾 Tarım Muhasebe — Birleşik Sürüm</h1>
+      <p>Gelir, gider, zeytin, kişisel, ev, çek/senet, bayi + rapor + CSV/JSON dışa aktarma</p>
+    </div>
+    <div class="toolbar">
+      <button class="btn ghost" id="exportCsvBtn">CSV Dışa Aktar</button>
+      <button class="btn ghost" id="importCsvBtn">CSV İçe Al</button>
+      <button class="btn secondary" id="downloadJsonBtn">JSON İndir</button>
+      <button class="btn warn" id="clearAllBtn">Tüm Veriyi Sil</button>
+    </div>
+  </header>
+
+  <div class="notice" id="storageNotice" style="display:none"></div>
+
+  <div class="nav-tabs" id="navTabs">
+    <button class="nav-tab active" data-tab="gelir">Gelir</button>
+    <button class="nav-tab" data-tab="gider">Gider</button>
+    <button class="nav-tab" data-tab="zeytin">Zeytin Gider</button>
+    <button class="nav-tab" data-tab="kisisel">Kişisel</button>
+    <button class="nav-tab" data-tab="ev">Ev</button>
+    <button class="nav-tab" data-tab="cek">Çek/Senet</button>
+    <button class="nav-tab" data-tab="bayi">Bayi</button>
+    <button class="nav-tab" data-tab="cari">Cari</button>
+    <button class="nav-tab" data-tab="raporlar">Raporlar</button>
+  </div>
+
+  <div class="summary">
+    <div class="card"><h4>Toplam Gelir</h4><div id="totalIncome" class="amount">0,00 ₺</div></div>
+    <div class="card"><h4>Toplam Gider</h4><div id="totalExpense" class="amount">0,00 ₺</div></div>
+    <div class="card"><h4>Net Kar / Zarar</h4><div id="netProfit" class="amount">0,00 ₺</div></div>
+    <div class="card"><h4>Net Pozisyon (Cari dahil)</h4><div id="netPosition" class="amount">0,00 ₺</div></div>
+    <div class="card"><h4>Ödenmemiş Çek/Senet</h4><div id="pendingDocs" class="amount">0,00 ₺</div></div>
+  </div>
+
+  <div class="filters">
+    <div class="form-group" style="min-width:170px">
+      <label>Başlangıç</label>
+      <input type="date" id="fromDate"/>
+    </div>
+    <div class="form-group" style="min-width:170px">
+      <label>Bitiş</label>
+      <input type="date" id="toDate"/>
+    </div>
+    <div class="form-group" style="flex:1;min-width:220px">
+      <label>Genel Arama (açıklama/ürün/kategori/bayi)</label>
+      <input type="text" id="globalSearch" placeholder="Örn: gübre, mazot, zeytin, Ali..."/>
+    </div>
+    <button class="btn ghost" id="applyFilterBtn">Uygula</button>
+    <button class="btn ghost" id="clearFilterBtn">Temizle</button>
+  </div>
+
+  <!-- Sections -->
+  <section id="gelir" class="tab-content active">
+    <h2>Gelir Kaydı</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Ürün</label><select id="incomeProduct"><option>Buğday</option><option>Mısır</option><option>Pamuk</option><option>Zeytin</option><option>Diğer</option></select></div>
+      <div class="form-group"><label>Miktar (kg)</label><input type="number" id="incomeAmount" step="0.01"/></div>
+      <div class="form-group"><label>Birim Fiyat (₺)</label><input type="number" id="incomePrice" step="0.01"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="incomeDate"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="incomeDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="incomeAddBtn">Gelir Ekle</button></div>
+    </div>
+    <table class="data-table"><thead><tr><th>Tarih</th><th>Ürün</th><th>Miktar</th><th>Birim Fiyat</th><th>Toplam</th><th>Açıklama</th><th>İşlem</th></tr></thead><tbody id="incomeTable"></tbody></table>
+  </section>
+
+  <section id="gider" class="tab-content">
+    <h2>Gider Kaydı</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Ürün</label><select id="expenseProduct"></select></div>
+      <div class="form-group"><label>Kategori</label>
+        <select id="expenseCategory">
+          <option>Tohum</option><option>Gübre</option><option>Mazot</option><option>İlaç</option>
+          <option>İşçilik</option><option>Nakliye</option><option>Bakım</option>
+          <option>Ofis</option><option>Otomobil</option><option>Köy</option><option>Diğer</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Miktar</label><input type="number" id="expenseQty" step="0.01" placeholder="0"/></div>
+      <div class="form-group"><label>Birim</label><input type="text" id="expenseUnit" placeholder="Litre/Ton"/></div>
+      <div class="form-group"><label>Birim Fiyat (₺)</label><input type="number" id="expensePrice" step="0.01" placeholder="0"/></div>
+      <div class="form-group"><label>Tutar (₺)</label><input type="number" id="expenseAmount" step="0.01" placeholder="Otomatik"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="expenseDate"/></div>
+    </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="expenseDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="expenseAddBtn">Gider Ekle</button></div>
+    </div>
+    <table class="data-table"><thead><tr><th>Tarih</th><th>Ürün</th><th>Kategori</th><th>Tutar</th><th>Açıklama</th><th>İşlem</th></tr></thead><tbody id="expenseTable"></tbody></table>
+  </section>
+
+  <section id="zeytin" class="tab-content">
+    <h2>Zeytin Giderleri</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Kategori</label><select id="zeytinCategory"><option>İlk Kurulum</option><option>İşçilik</option><option>Sulama</option><option>İlaç</option><option>Gübre</option><option>Mazot</option></select></div>
+      <div class="form-group"><label>Tutar (₺)</label><input type="number" id="zeytinAmount" step="0.01"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="zeytinDate"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="zeytinDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="zeytinAddBtn">Zeytin Gideri Ekle</button></div>
+    </div>
+    <table class="data-table"><thead><tr><th>Tarih</th><th>Kategori</th><th>Tutar</th><th>Açıklama</th><th>İşlem</th></tr></thead><tbody id="zeytinTable"></tbody></table>
+  </section>
+
+  <section id="kisisel" class="tab-content">
+    <h2>Kişisel Harcamalar</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Kategori</label><select id="personalCategory"><option>Sigara</option><option>Yakıt</option><option>Giyim</option><option>Bakım</option><option>Cafe</option><option>Yemek</option><option>Büfe</option><option>Dükkan</option><option>Fatura</option><option>Sağlık</option><option>Diğer</option></select></div>
+      <div class="form-group"><label>Tutar (₺)</label><input type="number" id="personalAmount" step="0.01"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="personalDate"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="personalDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="personalAddBtn">Kişisel Ekle</button></div>
+    </div>
+    <table class="data-table"><thead><tr><th>Tarih</th><th>Kategori</th><th>Tutar</th><th>Açıklama</th><th>İşlem</th></tr></thead><tbody id="personalTable"></tbody></table>
+  </section>
+
+  <section id="ev" class="tab-content">
+    <h2>Ev Harcamaları</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Kategori</label><select id="homeCategory"><option>Harçlık</option><option>Eğitim</option><option>Sağlık</option><option>Giyim</option><option>Alışveriş</option><option>Kira</option><option>Aidat</option><option>Su</option><option>Elektrik</option><option>Doğalgaz</option><option>İnternet</option><option>Ev Telefonu</option><option>Fatura (Diğer)</option><option>Diğer</option></select></div>
+      <div class="form-group"><label>Kişi / Hane</label><select id="homePerson"><option>Ev</option><option>İstanbul Öğrenci</option></select></div>
+      <div class="form-group"><label>Tutar (₺)</label><input type="number" id="homeAmount" step="0.01"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="homeDate"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="homeDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="homeAddBtn">Ev Ekle</button></div>
+    </div>
+    <table class="data-table"><thead><tr><th>Tarih</th><th>Kişi</th><th>Kategori</th><th>Tutar</th><th>Açıklama</th><th>İşlem</th></tr></thead><tbody id="homeTable"></tbody></table>
+  </section>
+
+  <section id="cek" class="tab-content">
+    <h2>Çek / Senet</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Tür</label><select id="cekType"><option>Çek</option><option>Senet</option></select></div>
+      <div class="form-group"><label>Tutar (₺)</label><input type="number" id="cekAmount" step="0.01"/></div>
+      <div class="form-group"><label>Ödenen Tutar (₺) (Kısmi)</label><input type="number" id="cekPaidAmount" step="0.01" placeholder="0"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="cekDate"/></div>
+      <div class="form-group"><label>Vade Tarihi</label><input type="date" id="cekDueDate"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="cekDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="cekAddBtn">Çek/Senet Ekle</button></div>
+    </div>
+    <table class="data-table"><thead><tr><th>Tür</th><th>Toplam</th><th>Ödenen</th><th>Kalan</th><th>Tarih</th><th>Vade</th><th>Açıklama</th><th>Durum</th><th>İşlem</th></tr></thead><tbody id="cekTable"></tbody></table>
+  </section>
+
+  <section id="bayi" class="tab-content">
+    <h2>Bayi Gelir / Gider</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Bayi Adı</label><input type="text" id="bayiName"/></div>
+      <div class="form-group"><label>Tür</label><select id="bayiType"><option value="gelir">Gelir</option><option value="gider">Gider</option></select></div>
+      <div class="form-group"><label>Kategori</label><select id="bayiCategory"><option>Toprak</option><option>İlaç</option><option>Gübre</option><option>Diğer</option></select></div>
+      <div class="form-group"><label>Tutar (₺)</label><input type="number" id="bayiAmount" step="0.01"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="bayiDate"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="bayiDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="bayiAddBtn">Bayi Ekle</button></div>
+    </div>
+    <table class="data-table"><thead><tr><th>Tarih</th><th>Bayi</th><th>Tür</th><th>Kategori</th><th>Tutar</th><th>Açıklama</th><th>İşlem</th></tr></thead><tbody id="bayiTable"></tbody></table>
+  </section>
+
+  
+  <section id="cari" class="tab-content">
+    <h2>Cari (Alacak / Verecek)</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Kişi / Firma</label><input type="text" id="cariName" placeholder="Cari adı yaz (opsiyonel)" autocomplete="off" spellcheck="false"/></div>
+      <div class="form-group"><label>Tür</label>
+        <select id="cariType">
+          <option value="alacak">Alacak</option>
+          <option value="verecek">Verecek</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Tutar (₺)</label><input type="number" id="cariAmount" step="0.01"/></div>
+      <div class="form-group"><label>Tarih</label><input type="date" id="cariDate"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Vade / Beklenen Ödeme Tarihi</label><input type="date" id="cariDueDate"/></div>
+      <div class="form-group"><label>Durum</label>
+        <select id="cariStatus">
+          <option value="bekliyor">Bekliyor</option>
+          <option value="kismi">Kısmi Ödendi</option>
+          <option value="odendi">Ödendi</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Ödenen (₺) (Kısmi)</label><input type="number" id="cariPaidAmount" step="0.01" placeholder="0"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Açıklama</label><textarea id="cariDescription" rows="2"></textarea></div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="cariAddBtn">Cari Ekle</button></div>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>Tarih</th><th>Vade</th><th>Kişi/Firma</th><th>Tür</th><th>Toplam</th><th>Ödenen</th><th>Kalan</th><th>Durum</th><th>Açıklama</th><th>İşlem</th></tr></thead>
+      <tbody id="cariTable"></tbody>
+    </table>
+    <p class="muted" style="margin-top:10px">İpucu: "Öde" butonuyla kısmi ödeme girebilirsiniz. Kalan 0 olunca otomatik "Ödendi" olur.</p>
+  </section>
+
+
+  <section id="raporlar" class="tab-content">
+    <h2>Raporlar</h2>
+    <div class="form-row">
+      <div class="form-group"><label>Ay seç</label><input type="month" id="reportYear"/></div>
+      <div class="form-group"><label>Ürün seç</label>
+        <select id="reportProduct"><option value="">(Ürün Seç)</option><option>Buğday</option><option>Mısır</option><option>Pamuk</option><option>Zeytin</option><option>Diğer</option></select>
+      </div>
+      <div class="form-group"><label>&nbsp;</label><button class="btn" id="generateReportBtn">Raporu Göster</button></div>
+    </div>
+    <div id="reportOutput" style="background:#fbfffb;padding:12px;border-radius:12px;border:1px solid #e9f5ea"></div>
+    <p class="muted" style="margin-top:10px">İpucu: Filtreleri uygulayıp CSV indirirsen sadece seçili dönem + arama sonuçları da indirilebilir.</p>
+  </section>
+
+  <footer class="muted" style="text-align:center;margin-top:14px">Veriler cihazınızda saklanır • En güvenlisi HTTPS altında çalıştırmak • Dosyayı farklı klasörden açarsanız kayıtlar farklı görünebilir.</footer>
+</div>
+
+<script>
+/** ====== NEDEN KAYIT KAYBOLUYOR? (Kısaca)
+ * localStorage origin'e bağlıdır. Dosyayı farklı yerden / farklı tarayıcıdan / farklı "Dosyalar" uygulamasıyla açarsan origin değişebilir.
+ * Ayrıca bazı Android WebView/Chrome ayarları "site verisini" kapatınca localStorage silinebilir.
+ * Bu sürüm hem localStorage hem de isterse indirilebilir yedek (CSV/JSON) ile güvence sağlar.
+ */
+
+// --- Helpers
+const fmt = n => (Number(n)||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₺';
+const uid = ()=> Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const esc = s => String(s??'').replace(/[&<>"']/g,m=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+function todayISO(){ const d=new Date(); return d.toISOString().slice(0,10); }
+
+const KEYS = {
+ income:'income_v4',
+ expense:'expense_v4',
+ zeytin:'zeytin_v4',
+ personal:'personal_v4',
+ home:'home_v4',
+ cek:'cek_v4',
+ bayi:'bayi_v4',
+ cari:'cari_v1',
+ products:'products_v1'
+};
+
+function load(key){ try{ return JSON.parse(localStorage.getItem(key)||'[]'); }catch(e){ return []; } }
+function save(key,arr){ localStorage.setItem(key, JSON.stringify(arr)); }
+
+// --- Filter state
+let FILTER = { from:'', to:'', q:'' };
+
+function filterOk(row){
+  const from = FILTER.from ? new Date(FILTER.from) : null;
+  const to = FILTER.to ? new Date(FILTER.to) : null;
+  const d = row.date ? new Date(row.date) : null;
+  if(from && d && d < from) return false;
+  if(to && d && d > new Date(new Date(FILTER.to).getTime()+24*60*60*1000-1)) return false;
+  if(FILTER.q){
+    const hay = JSON.stringify(row).toLowerCase();
+    if(!hay.includes(FILTER.q.toLowerCase())) return false;
+  }
+  return true;
+}
+
+// --- Tabs
+document.querySelectorAll('.nav-tab').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// --- CRUD
+function addIncome(){
+  const product = incomeProduct.value;
+  const amount = parseFloat(incomeAmount.value)||0;
+  const price = parseFloat(incomePrice.value)||0;
+  const date = incomeDate.value;
+  const description = incomeDescription.value||'';
+  if(!date || amount<=0 || price<=0) return alert('Gelir için geçerli veri girin.');
+  const total = +(amount*price).toFixed(2);
+  const arr = load(KEYS.income);
+  arr.unshift({id:uid(),type:'income',date,product,amount,price,total,description});
+  save(KEYS.income,arr);
+  incomeAmount.value=''; incomePrice.value=''; incomeDescription.value='';
+  renderAll();
+}
+
+function syncExpenseUnit(){
+  const cat = expenseCategory.value;
+  if(cat==='Mazot'){ expenseUnit.value='Litre'; }
+  if(cat==='İlaç'){ expenseUnit.value='Litre'; }
+  if(cat==='Tohum'){ expenseUnit.value='Adet'; }
+  if(cat==='Gübre'){ expenseUnit.value='Kg'; }
+  if(cat==='İşçilik'){ expenseUnit.value='Gün'; }
+}
+function calcExpenseAmount(){
+  const q = parseFloat(expenseQty.value)||0;
+  const p = parseFloat(expensePrice.value)||0;
+  if(q>0 && p>0){
+    expenseAmount.value = (q*p).toFixed(2);
+  }
+}
+
+function addExpense(){
+  const product = expenseProduct.value;
+  const category = expenseCategory.value;
+  const qty = parseFloat(expenseQty.value)||0;
+  const unit = expenseUnit.value||'';
+  const price = parseFloat(expensePrice.value)||0;
+  const amount = parseFloat(expenseAmount.value)||0;
+  const date = expenseDate.value;
+  const description = expenseDescription.value||'';
+  if(!date || amount<=0) return alert('Gider için geçerli veri girin.');
+  const arr = load(KEYS.expense);
+  arr.unshift({id:uid(),type:'expense',date,product,category,amount:+amount.toFixed(2),quantity:qty,unit,price,description});
+  save(KEYS.expense,arr);
+  expenseQty.value=''; expensePrice.value=''; expenseAmount.value=''; expenseDescription.value='';
+  renderAll();
+}
+function addZeytin(){
+  const category = zeytinCategory.value;
+  const amount = parseFloat(zeytinAmount.value)||0;
+  const date = zeytinDate.value;
+  const description = zeytinDescription.value||'';
+  if(!date || amount<=0) return alert('Zeytin gideri için geçerli veri girin.');
+  const arr = load(KEYS.zeytin);
+  arr.unshift({id:uid(),type:'zeytin',date,product:'Zeytin',category,amount:+amount.toFixed(2),description});
+  save(KEYS.zeytin,arr);
+  zeytinAmount.value=''; zeytinDescription.value='';
+  renderAll();
+}
+function addPersonal(){
+  const category = personalCategory.value;
+  const amount = parseFloat(personalAmount.value)||0;
+  const date = personalDate.value;
+  const description = personalDescription.value||'';
+  if(!date || amount<=0) return alert('Kişisel harcama için geçerli veri girin.');
+  const arr = load(KEYS.personal);
+  arr.unshift({id:uid(),type:'personal',date,category,amount:+amount.toFixed(2),description});
+  save(KEYS.personal,arr);
+  personalAmount.value=''; personalDescription.value='';
+  renderAll();
+}
+function addHome(){
+  const category = homeCategory.value;
+  const person = (document.getElementById('homePerson')?.value)||'Ev';
+  const amount = parseFloat(homeAmount.value)||0;
+  const date = homeDate.value;
+  const description = homeDescription.value||'';
+  if(!date || amount<=0) return alert('Ev harcaması için geçerli veri girin.');
+  const arr = load(KEYS.home);
+  arr.unshift({id:uid(),type:'home',date,category,person,amount:+amount.toFixed(2),description});
+  save(KEYS.home,arr);
+  homeAmount.value=''; homeDescription.value='';
+  renderAll();
+}
+function addCek(){
+  const type = cekType.value;
+  const amount = parseFloat(cekAmount.value)||0;
+  const paidAmount = parseFloat(cekPaidAmount.value)||0;
+  const date = cekDate.value;
+  const dueDate = (document.getElementById('cekDueDate')?.value)||date;
+  const description = cekDescription.value||'';
+  if(!date || amount<=0) return alert('Çek/Senet için geçerli veri girin.');
+  if(paidAmount<0 || paidAmount>amount) return alert('Ödenen tutar toplam tutarı aşamaz.');
+  const remaining = +(amount - paidAmount).toFixed(2);
+  const arr = load(KEYS.cek);
+  arr.unshift({
+    id:uid(),
+    type:'cek',
+    docType:type,
+    date,
+    dueDate,
+    amount:+amount.toFixed(2),
+    paidAmount:+paidAmount.toFixed(2),
+    remaining,
+    description,
+    paid: remaining<=0
+  });
+  save(KEYS.cek,arr);
+  cekAmount.value=''; cekPaidAmount.value=''; if(document.getElementById('cekDueDate')) cekDueDate.value=''; cekDescription.value='';
+  renderAll();
+}
+function addBayi(){
+  const name = bayiName.value.trim();
+  const type = bayiType.value;
+  const category = bayiCategory.value;
+  const amount = parseFloat(bayiAmount.value)||0;
+  const date = bayiDate.value;
+  const description = bayiDescription.value||'';
+  if(!name || !date || amount<=0) return alert('Bayi için geçerli veri girin.');
+  const signed = type==='gider' ? -amount : amount;
+  const arr = load(KEYS.bayi);
+  arr.unshift({id:uid(),type:'bayi',name,kind:type,category,amount:+signed.toFixed(2),date,description});
+  save(KEYS.bayi,arr);
+  bayiName.value=''; bayiAmount.value=''; bayiDescription.value='';
+  renderAll();
+}
+
+
+function addCari(){
+  const name = cariName.value.trim();
+  const type = cariType.value; // alacak / verecek
+  const amount = parseFloat(cariAmount.value)||0;
+  const paidAmount = parseFloat(cariPaidAmount.value)||0;
+  const date = cariDate.value;
+  const dueDate = cariDueDate.value || '';
+  const statusSel = cariStatus.value;
+  const description = cariDescription.value||'';
+  if(!name || !date || amount<=0) return alert('Cari için geçerli veri girin.');
+  if(paidAmount<0 || paidAmount>amount) return alert('Ödenen tutar toplamı aşamaz.');
+  const remaining = +(amount - paidAmount).toFixed(2);
+  const paid = remaining<=0 || statusSel==='odendi';
+  const status = paid ? 'odendi' : (paidAmount>0 ? 'kismi' : 'bekliyor');
+  const arr = load(KEYS.cari);
+  arr.unshift({id:uid(),type:'cari',name,kind:type,amount:+amount.toFixed(2),paidAmount:+paidAmount.toFixed(2),remaining,dueDate,date,status,description,paid});
+  save(KEYS.cari,arr);
+  cariName.value=''; cariAmount.value=''; cariPaidAmount.value=''; cariDescription.value='';
+  renderAll();
+}
+
+function payCari(id){
+  const arr = load(KEYS.cari);
+  const i = arr.findIndex(x=>x.id===id);
+  if(i<0) return;
+  const row = arr[i];
+  const remaining = Number(row.remaining ?? row.amount ?? 0);
+  if(remaining<=0){
+    row.paid=true; row.remaining=0; row.status='odendi';
+    save(KEYS.cari,arr); return renderAll();
+  }
+  const input = prompt('Kaç ₺ ödeme yapıldı? (Kalan: '+remaining.toLocaleString('tr-TR')+' ₺)', remaining);
+  if(input===null) return;
+  const pay = parseFloat(input)||0;
+  if(pay<=0) return alert('Ödeme tutarı geçersiz.');
+  if(pay>remaining) return alert('Ödeme tutarı kalan tutarı aşamaz.');
+  row.paidAmount = +(Number(row.paidAmount||0) + pay).toFixed(2);
+  row.remaining = +(remaining - pay).toFixed(2);
+  row.paid = row.remaining<=0;
+  row.status = row.paid ? 'odendi' : 'kismi';
+  save(KEYS.cari,arr);
+  renderAll();
+}
+
+function renderCari(){
+  const arr = load(KEYS.cari).filter(filterOk);
+  cariTable.innerHTML='';
+  arr.forEach(r=>{
+    const statusText = r.status==='odendi' ? 'Ödendi' : (r.status==='kismi' ? 'Kısmi' : 'Bekliyor');
+    const actions = `${!r.paid ? `<span class="pill" onclick="payCari('${r.id}')">Öde</span>`:''}
+                     <span class="pill" onclick="del(KEYS.cari,'${r.id}')">Sil</span>`;
+    const tr=document.createElement('tr');
+    if(!r.paid && r.dueDate){
+      const due = new Date(r.dueDate);
+      const now = new Date(); now.setHours(0,0,0,0);
+      const diff = Math.floor((due-now)/(24*60*60*1000));
+      if(diff<0) tr.classList.add('row-overdue');
+      else if(diff<=7) tr.classList.add('row-warn');
+    }
+    // vade yaklaşma uyarısı (7 gün)
+    if(!r.paid){
+      const due = new Date(r.dueDate || r.date);
+      const now = new Date(); now.setHours(0,0,0,0);
+      const diff = Math.floor((due-now)/(24*60*60*1000));
+      if(diff<0) tr.classList.add('row-overdue');
+      else if(diff<=7) tr.classList.add('row-warn');
+    }
+    tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.dueDate||'')}</td><td>${esc(r.name)}</td><td>${r.kind==='alacak'?'Alacak':'Verecek'}</td><td>${fmt(r.amount)}</td><td>${fmt(r.paidAmount||0)}</td><td>${fmt(r.remaining ?? (r.paid?0:r.amount))}</td><td>${statusText}</td><td>${esc(r.description||'')}</td><td>${actions}</td>`;
+    cariTable.appendChild(tr);
+  });
+}
+
+function del(key,id){
+  if(!confirm('Silmek istediğinize emin misiniz?')) return;
+  const arr = load(key).filter(x=>x.id!==id);
+  save(key,arr);
+  renderAll();
+}
+function payCek(id){
+  const arr = load(KEYS.cek);
+  const i = arr.findIndex(x=>x.id===id);
+  if(i<0) return;
+  const row = arr[i];
+  const remaining = Number(row.remaining ?? row.amount ?? 0);
+  if(remaining<=0){
+    row.paid=true; row.remaining=0;
+    save(KEYS.cek,arr); 
+    return renderAll();
+  }
+  const input = prompt('Kaç ₺ ödeme yapıldı? (Kalan: '+remaining.toLocaleString('tr-TR')+' ₺)', remaining);
+  if(input===null) return;
+  const pay = parseFloat(input)||0;
+  if(pay<=0) return alert('Ödeme tutarı geçersiz.');
+  if(pay>remaining) return alert('Ödeme tutarı kalan tutarı aşamaz.');
+
+  row.paidAmount = +(Number(row.paidAmount||0) + pay).toFixed(2);
+  row.remaining = +(remaining - pay).toFixed(2);
+  row.paid = row.remaining<=0;
+  save(KEYS.cek,arr);
+  renderAll();
+}
+
+// --- Render
+function renderIncome(){
+  const arr = load(KEYS.income).filter(filterOk);
+  incomeTable.innerHTML='';
+  arr.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.product)}</td><td>${(r.amount||0).toLocaleString('tr-TR')} kg</td><td>${fmt(r.price)}</td><td>${fmt(r.total)}</td><td>${esc(r.description||'')}</td>
+      <td><span class="pill" onclick="del(KEYS.income,'${r.id}')">Sil</span></td>`;
+    incomeTable.appendChild(tr);
+  });
+}
+function renderExpense(){
+  const arr = load(KEYS.expense).filter(filterOk);
+  expenseTable.innerHTML='';
+  arr.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.product)}</td><td>${esc(r.category)}</td><td>${fmt(r.amount)}</td><td>${esc(r.description||'')}</td>
+      <td><span class="pill" onclick="del(KEYS.expense,'${r.id}')">Sil</span></td>`;
+    expenseTable.appendChild(tr);
+  });
+}
+function renderZeytin(){
+  const arr = load(KEYS.zeytin).filter(filterOk);
+  zeytinTable.innerHTML='';
+  arr.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.category)}</td><td>${fmt(r.amount)}</td><td>${esc(r.description||'')}</td>
+      <td><span class="pill" onclick="del(KEYS.zeytin,'${r.id}')">Sil</span></td>`;
+    zeytinTable.appendChild(tr);
+  });
+}
+function renderPersonal(){
+  const arr = load(KEYS.personal).filter(filterOk);
+  personalTable.innerHTML='';
+  arr.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.category)}</td><td>${fmt(r.amount)}</td><td>${esc(r.description||'')}</td>
+      <td><span class="pill" onclick="del(KEYS.personal,'${r.id}')">Sil</span></td>`;
+    personalTable.appendChild(tr);
+  });
+}
+function renderHome(){
+  const arr = load(KEYS.home).filter(filterOk);
+  homeTable.innerHTML='';
+  arr.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.person||'Ev')}</td><td>${esc(r.category)}</td><td>${fmt(r.amount)}</td><td>${esc(r.description||'')}</td>
+      <td><span class="pill" onclick="del(KEYS.home,'${r.id}')">Sil</span></td>`;
+    homeTable.appendChild(tr);
+  });
+}
+function renderCek(){
+  const arr = load(KEYS.cek).filter(filterOk);
+  cekTable.innerHTML='';
+  arr.forEach(r=>{
+    const status = r.paid ? 'Ödendi' : 'Beklemede';
+    const actions = `${!r.paid ? `<span class="pill" onclick="payCek('${r.id}')">Öde</span>`:''}
+                     <span class="pill" onclick="del(KEYS.cek,'${r.id}')">Sil</span>`;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(r.docType)}</td><td>${fmt(r.amount)}</td><td>${fmt(r.paidAmount||0)}</td><td>${fmt(r.remaining ?? (r.paid?0:r.amount))}</td><td>${esc(r.date)}</td><td>${esc(r.dueDate||'')}</td><td>${esc(r.description||'')}</td><td>${status}</td><td>${actions}</td>`;
+    cekTable.appendChild(tr);
+  });
+}
+function renderBayi(){
+  const arr = load(KEYS.bayi).filter(filterOk);
+  bayiTable.innerHTML='';
+  arr.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${esc(r.date)}</td><td>${esc(r.name)}</td><td>${r.kind==='gelir'?'Gelir':'Gider'}</td><td>${esc(r.category)}</td><td>${fmt(Math.abs(r.amount))}</td><td>${esc(r.description||'')}</td>
+      <td><span class="pill" onclick="del(KEYS.bayi,'${r.id}')">Sil</span></td>`;
+    bayiTable.appendChild(tr);
+  });
+}
+
+function updateSummary(){
+  const incomes = load(KEYS.income);
+  const expenses = load(KEYS.expense);
+  const zeytin = load(KEYS.zeytin);
+  const personal = load(KEYS.personal);
+  const home = load(KEYS.home);
+  const cek = load(KEYS.cek);
+  const bayi = load(KEYS.bayi);
+  const cari = load(KEYS.cari);
+
+  const totalInc = incomes.reduce((s,i)=>s+(i.total||0),0) + bayi.filter(b=>b.amount>0).reduce((s,b)=>s+b.amount,0);
+  const totalExp = expenses.reduce((s,e)=>s+(e.amount||0),0) + zeytin.reduce((s,z)=>s+z.amount,0) + personal.reduce((s,p)=>s+p.amount,0) + home.reduce((s,h)=>s+h.amount,0) + bayi.filter(b=>b.amount<0).reduce((s,b)=>s+(-b.amount),0);
+  const pending = cek.filter(c=>!c.paid).reduce((s,c)=>s+Number(c.remaining ?? c.amount ?? 0),0);
+
+  const receivable = cari.filter(c=>c.kind==='alacak' && !c.paid).reduce((s,c)=>s+Number(c.remaining ?? c.amount ?? 0),0);
+  const payable = cari.filter(c=>c.kind==='verecek' && !c.paid).reduce((s,c)=>s+Number(c.remaining ?? c.amount ?? 0),0);
+  const position = (totalInc-totalExp) + receivable - payable - pending;
+
+  totalIncome.textContent = fmt(totalInc);
+  totalExpense.textContent = fmt(totalExp);
+  netProfit.textContent = fmt(totalInc-totalExp);
+  pendingDocs.textContent = fmt(pending);
+  netPosition.textContent = fmt(position);
+  netPosition.classList.toggle('pos', position>=0);
+  netPosition.classList.toggle('neg', position<0);
+  const net = (totalInc-totalExp);
+  netProfit.classList.toggle('pos', net>=0);
+  netProfit.classList.toggle('neg', net<0);
+  netPosition.style.opacity = '1';
+  netPosition.style.fontWeight = '900';
+
+}
+
+
+function ensureDefaultProducts(){
+  const current = load(KEYS.products);
+  if(!Array.isArray(current) || current.length===0){
+    const defaults = ['Buğday','Arpa','Mısır','Pamuk','Fıstık','Mercimek','Nohut','Zeytin','Diğer'];
+    save(KEYS.products, defaults.map(n=>({id:uid(),name:n})));
+  }
+}
+
+
+function renderProductOptions(){
+  const prodArr = load(KEYS.products);
+  const opts = prodArr.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+  ['incomeProduct','expenseProduct'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.innerHTML = '<option value="">(Ürün Seç)</option>'+opts;
+  });
+}
+
+function renderAll(){
+  renderProductOptions();
+  renderIncome(); renderExpense(); renderZeytin(); renderPersonal(); renderHome(); renderCek(); renderBayi(); renderCari();
+  updateSummary();
+}
+
+// --- Reports
+function generateReport(){
+  const mode = (document.getElementById('reportMode')?.value)||'month';
+  const year = (document.getElementById('reportYear')?.value)||'';
+  const product = reportProduct.value;
+
+  const all = {
+    income: load(KEYS.income),
+    expense: load(KEYS.expense),
+    zeytin: load(KEYS.zeytin),
+    personal: load(KEYS.personal),
+    home: load(KEYS.home),
+    cek: load(KEYS.cek),
+    bayi: load(KEYS.bayi),
+    cari: load(KEYS.cari)
+  };
+
+  const within = (r)=>{
+    if(mode==='all') return true;
+    if(mode==='year'){
+      if(!year) return true;
+      return (r.date||'').slice(0,4)===String(year);
+    }
+    return true;
+  };
+
+  const inc = all.income.filter(r=>within(r) && (!product || r.product===product));
+  const exp = all.expense.filter(r=>within(r) && (!product || r.product===product));
+  const zey = all.zeytin.filter(r=>within(r));
+  const per = all.personal.filter(r=>within(r));
+  const home = all.home.filter(r=>within(r));
+  const bayi = all.bayi.filter(r=>within(r));
+  const cari = all.cari.filter(r=>within(r));
+  const cek = all.cek.filter(r=>within(r));
+
+  const sum = (arr, field='amount')=>arr.reduce((s,x)=>s+Number(x[field]||0),0);
+
+  const totalInc = sum(inc) + bayi.filter(b=>b.kind==='gelir').reduce((s,b)=>s+Number(b.amount||0),0);
+  const totalExp = sum(exp) + sum(zey) + sum(per) + sum(home) + bayi.filter(b=>b.kind==='gider').reduce((s,b)=>s+Math.abs(Number(b.amount||0)),0);
+
+  const receivable = cari.filter(c=>c.kind==='alacak' && !c.paid).reduce((s,c)=>s+Number(c.remaining ?? c.amount ?? 0),0);
+  const payable = cari.filter(c=>c.kind==='verecek' && !c.paid).reduce((s,c)=>s+Number(c.remaining ?? c.amount ?? 0),0);
+  const cekPending = cek.filter(c=>!c.paid).reduce((s,c)=>s+Number(c.remaining ?? c.amount ?? 0),0);
+
+  const netProfit = totalInc - totalExp;
+  const netPosition = netProfit + receivable - payable - cekPending;
+
+  // Category totals (all time or month)
+  const catMap = {};
+  function addCat(group, cat, amt){
+    const key = group+'::'+cat;
+    catMap[key] = (catMap[key]||0) + amt;
+  }
+  per.forEach(r=>addCat('Kişisel', r.category||'Diğer', Number(r.amount||0)));
+  home.forEach(r=>addCat((r.person||'Ev')==='İstanbul Öğrenci'?'Öğrenci':'Ev', r.category||'Diğer', Number(r.amount||0)));
+  exp.forEach(r=>addCat('Tarla/İş', r.category||'Diğer', Number(r.amount||0)));
+  zey.forEach(r=>addCat('Zeytin', r.category||'Diğer', Number(r.amount||0)));
+  bayi.forEach(r=>addCat('Bayi', (r.kind||'')==='gelir'?'Gelir':'Gider', Math.abs(Number(r.amount||0))));
+
+  const catRows = Object.entries(catMap).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+    const [grp,cat]=k.split('::');
+    return `<tr><td>${esc(grp)}</td><td>${esc(cat)}</td><td>${fmt(v)}</td></tr>`;
+  }).join('');
+
+  // Person based debt (Cari)
+  const personMap = {};
+  cari.forEach(r=>{
+    const nm = (r.name||'Bilinmiyor').trim();
+    if(!personMap[nm]) personMap[nm]={alacak:0,verecek:0};
+    if(r.kind==='alacak') personMap[nm].alacak += Number(r.remaining ?? r.amount ?? 0);
+    if(r.kind==='verecek') personMap[nm].verecek += Number(r.remaining ?? r.amount ?? 0);
+  });
+  const personRows = Object.entries(personMap).sort((a,b)=>((b[1].alacak-b[1].verecek)-(a[1].alacak-a[1].verecek))).map(([nm,obj])=>{
+    const net = (obj.alacak-obj.verecek);
+    return `<tr><td>${esc(nm)}</td><td>${fmt(obj.alacak)}</td><td>${fmt(obj.verecek)}</td><td>${fmt(net)}</td></tr>`;
+  }).join('');
+
+  reportOutput.innerHTML = `
+    <div class="report-box">
+      <h3>${mode==='all'?'Tüm Zamanlar':'Yıllık'} Genel Özet ${product?'- '+esc(product):''}</h3>
+      <div class="report-grid">
+        <div class="mini"><div class="label">Toplam Gelir</div><div class="val">${fmt(totalInc)}</div></div>
+        <div class="mini"><div class="label">Toplam Gider</div><div class="val">${fmt(totalExp)}</div></div>
+        <div class="mini"><div class="label">Net Kar/Zarar</div><div class="val ${netProfit>=0?'pos':'neg'}">${fmt(netProfit)}</div></div>
+        <div class="mini"><div class="label">Bekleyen Alacak</div><div class="val">${fmt(receivable)}</div></div>
+        <div class="mini"><div class="label">Bekleyen Verecek</div><div class="val">${fmt(payable)}</div></div>
+        <div class="mini"><div class="label">Kalan Çek/Senet</div><div class="val">${fmt(cekPending)}</div></div>
+        <div class="mini"><div class="label">Net Pozisyon</div><div class="val ${netPosition>=0?'pos':'neg'}">${fmt(netPosition)}</div></div>
+      </div>
+
+      <h3 style="margin-top:14px">Kalemlere Göre Toplamlar</h3>
+      <table class="data-table">
+        <thead><tr><th>Grup</th><th>Kategori</th><th>Toplam</th></tr></thead>
+        <tbody>${catRows || '<tr><td colspan="3" class="muted">Kayıt yok</td></tr>'}</tbody>
+      </table>
+
+      <h3 style="margin-top:14px">Kişi Bazlı Borç (Cari)</h3>
+      <table class="data-table">
+        <thead><tr><th>Kişi/Firma</th><th>Alacak</th><th>Verecek</th><th>Net</th></tr></thead>
+        <tbody>${personRows || '<tr><td colspan="4" class="muted">Kayıt yok</td></tr>'}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+// --- CSV Export/Import (All or filtered)
+function toCSV(filtered=false){
+  const rows=[['type','id','date','product','category','name','amount','unit_price','total','paid','description']];
+  const pick = (key)=> (filtered? load(key).filter(filterOk): load(key));
+  pick(KEYS.income).forEach(i=>rows.push(['income',i.id,i.date,i.product,'','',i.amount,i.price,i.total,'',i.description||'']));
+  pick(KEYS.expense).forEach(e=>rows.push(['expense',e.id,e.date,e.product,e.category,'',e.amount,'','', '', e.description||'']));
+  pick(KEYS.zeytin).forEach(z=>rows.push(['zeytin',z.id,z.date,'Zeytin',z.category,'',z.amount,'','', '', z.description||'']));
+  pick(KEYS.personal).forEach(p=>rows.push(['personal',p.id,p.date,'',p.category,'',p.amount,'','', '', p.description||'']));
+  pick(KEYS.home).forEach(h=>rows.push(['home',h.id,h.date,'',h.category,(h.person||''),h.amount,'','', '', h.description||'']));
+  pick(KEYS.cek).forEach(c=>rows.push(['cek',c.id,c.date,'','','',c.amount,'','', c.paid?'1':'0', c.description||'']));
+  pick(KEYS.bayi).forEach(b=>rows.push(['bayi',b.id,b.date,'',b.category,b.name,b.amount,'','', '', b.description||'']));
+  pick(KEYS.cari).forEach(c=>rows.push(['cari',c.id,c.date,'',c.kind,c.name,c.amount,'','', c.paid?'1':'0', (c.dueDate||'')+' | '+(c.description||'')]));
+  return rows.map(r=>r.map(cell=>`"${String(cell??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+}
+function download(filename, content, mime='text/csv'){
+  const blob=new Blob([content],{type:mime+';charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function importCSV(text){
+  const lines=text.split(/\r?\n/).filter(Boolean);
+  if(!lines.length) return;
+  const parseLine = line => (line.match(/("([^"]|"")*"|[^,]+)/g)||[]).map(c=>{
+    c=c.trim();
+    if(c.startsWith('"')&&c.endsWith('"')) c=c.slice(1,-1).replace(/""/g,'"');
+    return c;
+  });
+  const head=parseLine(lines[0]).map(h=>h.toLowerCase());
+  if(head[0]!=='type') return alert('CSV başlığı bulunamadı.');
+  const buckets={income:[],expense:[],zeytin:[],personal:[],home:[],cek:[],bayi:[],cari:[]};
+  for(let i=1;i<lines.length;i++){
+    const r=parseLine(lines[i]);
+    const type=(r[0]||'').toLowerCase();
+    if(!buckets[type]) continue;
+    const obj={
+      id:r[1]||uid(),
+      date:r[2]||todayISO(),
+      product:r[3]||'',
+      category:r[4]||'',
+      name:r[5]||'',
+      amount: parseFloat(r[6]||0)||0,
+      price: parseFloat(r[7]||0)||0,
+      total: parseFloat(r[8]||0)||0,
+      paid: (r[9]||'')==='1',
+      description: r[10]||''
+    };
+    if(type==='income'){ buckets.income.push({id:obj.id,type, date:obj.date, product:obj.product||'Diğer', amount:obj.amount, price:obj.price, total: obj.total || (obj.amount*obj.price), description:obj.description}); }
+    if(type==='expense'){ buckets.expense.push({id:obj.id,type, date:obj.date, product:obj.product||'Diğer', category:obj.category||'Diğer', amount:obj.amount, description:obj.description}); }
+    if(type==='zeytin'){ buckets.zeytin.push({id:obj.id,type, date:obj.date, product:'Zeytin', category:obj.category||'Diğer', amount:obj.amount, description:obj.description}); }
+    if(type==='personal'){ buckets.personal.push({id:obj.id,type, date:obj.date, category:obj.category||'Diğer', amount:obj.amount, description:obj.description}); }
+    if(type==='home'){ buckets.home.push({id:obj.id,type, date:obj.date, category:obj.category||'Diğer', person: obj.name||'Ev', amount:obj.amount, description:obj.description}); }
+    if(type==='cek'){ buckets.cek.push({id:obj.id,type:'cek', docType:'Çek', date:obj.date, amount:obj.amount, description:obj.description, paid:obj.paid}); }
+    if(type==='bayi'){ buckets.bayi.push({id:obj.id,type:'bayi', name:obj.name||'Bayi', kind: obj.amount<0?'gider':'gelir', category:obj.category||'Diğer', amount:obj.amount, date:obj.date, description:obj.description}); }
+    if(type==='cari'){ 
+      const parts = (obj.description||'').split(' | ');
+      const due = parts[0] || '';
+      const desc = parts.slice(1).join(' | ');
+      const kind = (obj.category||'alacak');
+      const paidAmount = 0;
+      const remaining = Math.abs(obj.amount);
+      buckets.cari.push({id:obj.id,type:'cari', name:obj.name||'Cari', kind, amount: Math.abs(obj.amount), paidAmount, remaining, dueDate: due, date: obj.date, status: (obj.paid?'odendi':'bekliyor'), paid: obj.paid, description: desc});
+    }
+  }
+  // append
+  save(KEYS.income, load(KEYS.income).concat(buckets.income));
+  save(KEYS.expense, load(KEYS.expense).concat(buckets.expense));
+  save(KEYS.zeytin, load(KEYS.zeytin).concat(buckets.zeytin));
+  save(KEYS.personal, load(KEYS.personal).concat(buckets.personal));
+  save(KEYS.home, load(KEYS.home).concat(buckets.home));
+  save(KEYS.cek, load(KEYS.cek).concat(buckets.cek));
+  save(KEYS.bayi, load(KEYS.bayi).concat(buckets.bayi));
+  save(KEYS.cari, load(KEYS.cari).concat(buckets.cari));
+  renderAll();
+  alert('CSV içe aktarıldı.');
+}
+
+// --- Bindings
+incomeAddBtn.onclick=addIncome;
+expenseAddBtn.onclick=addExpense;
+expenseCategory.onchange=()=>{syncExpenseUnit();calcExpenseAmount();};
+expenseQty.oninput=calcExpenseAmount;
+expensePrice.oninput=calcExpenseAmount;
+zeytinAddBtn.onclick=addZeytin;
+personalAddBtn.onclick=addPersonal;
+homeAddBtn.onclick=addHome;
+cekAddBtn.onclick=addCek;
+bayiAddBtn.onclick=addBayi;
+if(document.getElementById('cariAddBtn')) cariAddBtn.onclick=addCari;
+generateReportBtn.onclick=generateReport;
+
+applyFilterBtn.onclick=()=>{
+  FILTER.from = fromDate.value||'';
+  FILTER.to = toDate.value||'';
+  FILTER.q = globalSearch.value||'';
+  renderAll();
+};
+clearFilterBtn.onclick=()=>{
+  fromDate.value=''; toDate.value=''; globalSearch.value='';
+  FILTER={from:'',to:'',q:''};
+  renderAll();
+};
+
+exportCsvBtn.onclick=()=>{
+  const filtered = !!(FILTER.from||FILTER.to||FILTER.q);
+  download(filtered?'tarim-muhasebe-filtreli.csv':'tarim-muhasebe.csv', toCSV(filtered));
+};
+importCsvBtn.onclick=()=>{
+  const inp=document.createElement('input');
+  inp.type='file'; inp.accept='.csv,text/csv';
+  inp.onchange=()=>{ if(inp.files&&inp.files[0]){ const r=new FileReader(); r.onload=()=>importCSV(r.result); r.readAsText(inp.files[0],'utf-8'); } };
+  inp.click();
+};
+
+downloadJsonBtn.onclick=()=>{
+  const all={};
+  Object.entries(KEYS).forEach(([k,v])=>all[k]=load(v));
+  download('tarim-muhasebe-yedek.json', JSON.stringify(all,null,2), 'application/json');
+};
+
+clearAllBtn.onclick=()=>{
+  if(!confirm('Tüm veriyi kalıcı olarak silmek istiyor musun?')) return;
+  Object.values(KEYS).forEach(k=>localStorage.removeItem(k));
+  renderAll();
+};
+
+// --- Init
+(function init(){
+  ensureDefaultProducts();
+  renderProductOptions();
+  ensureDefaultProducts();
+  const t=todayISO();
+  ['incomeDate','expenseDate','zeytinDate','personalDate','homeDate','cekDate','cekDueDate','bayiDate','cariDate','cariDueDate'].forEach(id=>{const el=document.getElementById(id); if(el) el.value=t;});
+  reportMonth.value = t.slice(0,7);
+
+  // Storage health check
+  const note = document.getElementById('storageNotice');
+  try{
+    localStorage.setItem('__test','1'); localStorage.removeItem('__test');
+  }catch(e){
+    note.style.display='block';
+    note.innerHTML = '⚠️ Bu ortamda tarayıcı depolaması kapalı görünüyor. Dosyayı Chrome ile açın veya HTTPS altında çalıştırın. Aksi halde kapanınca kayıtlar silinebilir.';
+  }
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
